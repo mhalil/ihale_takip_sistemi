@@ -994,6 +994,37 @@ class UserManagementDialog(QDialog):
             role_layout.addStretch()
             tabs.addTab(role_tab, "Rol Yönetimi")
 
+            # Tab 4: Şifre Yönetimi (Admin Only) — Admin diğer kullanıcıların şifresini sıfırlayabilir / değiştirebilir
+            pw_mgmt_tab = QWidget()
+            pw_mgmt_layout = QVBoxLayout(pw_mgmt_tab)
+
+            pw_mgmt_layout.addWidget(QLabel("<b>Kullanıcının Şifresini Yönet</b>"))
+
+            self.pw_user_combo = QComboBox()
+            self.pw_user_combo.setView(QListView())
+            self.pw_user_combo.setItemDelegate(DropdownDelegate())
+            pw_mgmt_layout.addWidget(QLabel("Kullanıcı Seç:"))
+            pw_mgmt_layout.addWidget(self.pw_user_combo)
+
+            self.admin_new_pw = QLineEdit()
+            self.admin_new_pw.setPlaceholderText("Yeni Şifre")
+            self.admin_new_pw.setEchoMode(QLineEdit.EchoMode.Password)
+            pw_mgmt_layout.addWidget(QLabel("Yeni Şifre:"))
+            pw_mgmt_layout.addWidget(self.admin_new_pw)
+
+            self.admin_confirm_pw = QLineEdit()
+            self.admin_confirm_pw.setPlaceholderText("Yeni Şifre (Tekrar)")
+            self.admin_confirm_pw.setEchoMode(QLineEdit.EchoMode.Password)
+            pw_mgmt_layout.addWidget(QLabel("Yeni Şifre (Tekrar):"))
+            pw_mgmt_layout.addWidget(self.admin_confirm_pw)
+
+            btn_admin_pw_update = QPushButton("Şifreyi Güncelle")
+            btn_admin_pw_update.clicked.connect(self.handle_admin_pw_change)
+            pw_mgmt_layout.addWidget(btn_admin_pw_update)
+
+            pw_mgmt_layout.addStretch()
+            tabs.addTab(pw_mgmt_tab, "Şifre Yönetimi")
+
             # Load users for role mgmt
             self.refresh_role_combo()
             self.update_user_list_display()
@@ -1058,6 +1089,13 @@ class UserManagementDialog(QDialog):
         self.role_user_combo.blockSignals(False)
         self.on_role_user_selected()
 
+        # Şifre yönetimi combo'sını da doldur
+        self.pw_user_combo.blockSignals(True)
+        self.pw_user_combo.clear()
+        for u, r in self.users_data:
+            self.pw_user_combo.addItem(f"{u} ({r})", userData=(u, r))
+        self.pw_user_combo.blockSignals(False)
+
     def update_user_list_display(self):
         users_raw = fetch_users_raw()
         admins = sorted([u for u, r in users_raw if r == "admin"])
@@ -1102,6 +1140,32 @@ class UserManagementDialog(QDialog):
         # Refresh lists
         self.update_user_list_display()
         self.refresh_role_combo()
+
+    def handle_admin_pw_change(self):
+        """Admin tarafından seçilen bir kullanıcının şifresini günceller."""
+        data = self.pw_user_combo.currentData()
+        if not data:
+            QMessageBox.warning(self, "Hata", "Lütfen bir kullanıcı seçin!")
+            return
+
+        username, role = data
+        pw1 = self.admin_new_pw.text()
+        pw2 = self.admin_confirm_pw.text()
+
+        if not pw1:
+            QMessageBox.warning(self, "Hata", "Şifre boş olamaz!")
+            return
+        if pw1 != pw2:
+            QMessageBox.warning(self, "Hata", "Şifreler uyuşmuyor!")
+            return
+
+        if update_password(username, pw1):
+            log_action("Admin Şifre Güncelleme", f"Kullanıcı: {username} (admin tarafından değiştirildi)")
+            QMessageBox.information(self, "Başarılı", f"'{username}' kullanıcısının şifresi güncellendi.")
+            self.admin_new_pw.clear()
+            self.admin_confirm_pw.clear()
+        else:
+            QMessageBox.critical(self, "Hata", "Şifre güncellenemedi (kullanıcı bulunamadı).")
 
 # --- FİRMA DETAY DİALOG ---
 class FirmDetailDialog(QDialog):
@@ -7232,7 +7296,7 @@ class SettingsDialog(QDialog):
         # kendi isteğine göre büyütebilir / küçültebilir.
         self.setMinimumSize(700, 480)
         # 7 sekme ~875px gerektiriyor; 980px'te hepsi varsayılan boyutta sığar
-        self.resize(950, 500)
+        self.resize(900, 500)
         self.parent_window = parent
         self.setup_ui()
 
@@ -7978,7 +8042,7 @@ class AboutDialog(QDialog):
 
         # Info Text
         info_text = """
-        <h3 style='color: #3b82f6; margin-bottom:0;'>İhale Takip Uygulaması v7.70</h3>
+        <h3 style='color: #3b82f6; margin-bottom:0;'>İhale Takip Uygulaması v7.71</h3>
         <br>
         <b>Geliştirici Bilgileri:</b></p>
         <ul>
